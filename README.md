@@ -24,6 +24,17 @@ If Steam does not offer to run the game, choose a Proton version in *Properties 
 [latest release](https://github.com/PericlesSavio/ldtmi-proton-fix/releases/latest), extract it and open the file
 `ldtmi-proton-fix` with a double click, choosing to execute it.
 
+**By hand:** the fix is a single file, so you can also replace it yourself.
+
+1. Download `AVProVideoWinRT.dll` from the
+   [latest release](https://github.com/PericlesSavio/ldtmi-proton-fix/releases/latest).
+2. In Steam, right-click the game and choose *Manage > Browse local files*.
+3. Open the folder `LDTMI_Data/Plugins/x86_64`.
+4. Rename the `AVProVideoWinRT.dll` that is there to `AVProVideoWinRT.dll.orig`.
+5. Copy the downloaded file to that folder.
+
+After a game update, prefer the command: it checks that the fix still matches the game.
+
 ## Undo
 
 In Steam, use *Properties > Installed Files > Verify integrity of game files*. Or, in a terminal:
