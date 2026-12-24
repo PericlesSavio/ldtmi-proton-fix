@@ -11,6 +11,8 @@ This is an early version and may have bugs. Reports are welcome: see [Problems](
 
 You need your own copy of the game from Steam. No game files are included.
 
+**Made with AI assistance:** Claude Code (model Claude Opus 5.6), directed and tested by the author.
+
 ## Install
 
 With the game closed, paste this in a terminal:
