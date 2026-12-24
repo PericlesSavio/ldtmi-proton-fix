@@ -1,5 +1,7 @@
 # LDTMI Proton Fix
 
+[![Tests](https://github.com/PericlesSavio/ldtmi-proton-fix/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/PericlesSavio/ldtmi-proton-fix/actions/workflows/tests.yml)
+
 Makes [*Ladies, Don't Tempt My Immortality*](https://store.steampowered.com/app/4190070/) playable on Linux.
 
 Proton runs the game itself without trouble, but the game crashes as soon as it opens its first video. This project
@@ -94,7 +96,7 @@ build downloads the FFmpeg source and compiles a small part of it.
   errors.
 - `make stress` opens and swaps five videos at once.
 
-Both need Wine and FFmpeg (with `libx264`).
+Both need Wine and FFmpeg (with `libx264`), and run on GitHub at each push. The game itself is not part of them.
 
 ## Problems
 

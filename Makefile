@@ -24,15 +24,16 @@ build/stress.exe: tests/stress.c
 build/media/master.m3u8: tests/make-media.sh
 	tests/make-media.sh build/media
 
+# $(call run,name): runs a test program. It passes only if it says so at the end; a test that stops midway fails.
+RUN = WINEPREFIX=$(CURDIR)/build/wine WINEDEBUG=-all DXVK_LOG_LEVEL=none WINEDLLOVERRIDES="mscoree=;mshtml=" timeout 60 wine
+run = $(RUN) build/$(1).exe build/AVProVideoWinRT.dll build/media/master.m3u8 > build/$(1).out 2> build/$(1).err; \
+	  r=$$?; cat build/$(1).out; [ $$r = 0 ] && grep -aq '^all passed' build/$(1).out
+
 check: build/AVProVideoWinRT.dll build/test.exe build/media/master.m3u8
-	WINEPREFIX=$(CURDIR)/build/wine WINEDEBUG=-all DXVK_LOG_LEVEL=none WINEDLLOVERRIDES="mscoree=;mshtml=" \
-	  timeout 60 wine build/test.exe build/AVProVideoWinRT.dll build/media/master.m3u8 > build/test.out 2>&1; \
-	  r=$$?; grep -E '^(ok|FAIL|all|[0-9]+ FAILED|     )' build/test.out; exit $$r
+	@$(call run,test)
 
 stress: build/AVProVideoWinRT.dll build/stress.exe build/media/master.m3u8
-	WINEPREFIX=$(CURDIR)/build/wine WINEDEBUG=-all DXVK_LOG_LEVEL=none WINEDLLOVERRIDES="mscoree=;mshtml=" \
-	  timeout 60 wine build/stress.exe build/AVProVideoWinRT.dll build/media/master.m3u8 > build/stress.out 2>&1; \
-	  r=$$?; grep -E '^(round|all|[0-9]+ FAILED)' build/stress.out; exit $$r
+	@$(call run,stress)
 
 .PHONY: check stress
 

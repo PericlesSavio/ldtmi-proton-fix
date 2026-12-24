@@ -1,0 +1,57 @@
+# Builds the plugin and runs its tests on each push. There is no graphics card or sound device here, so the picture
+# is drawn by software and the sound goes to a virtual output.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 nasm shellcheck ffmpeg wine xvfb pulseaudio pulseaudio-utils \
+            libgl1-mesa-dri
+
+      - name: Scripts
+        run: shellcheck -S warning ldtmi-proton-fix tools/*.sh tests/*.sh
+
+      - name: FFmpeg from an earlier run
+        uses: actions/cache@v4
+        with:
+          path: build/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('tools/build-ffmpeg.sh') }}
+
+      - name: Build
+        run: make
+
+      - name: Virtual screen and sound
+        run: |
+          Xvfb :99 -screen 0 1280x720x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=tests
+          pactl set-default-sink tests
+
+      - name: Wine folder
+        run: WINEPREFIX="$PWD/build/wine" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree=;mshtml=" timeout 180 wineboot -i
+
+      - name: make check
+        run: make check
+
+      - name: make stress
+        run: make stress
+
+      - name: Messages of FFmpeg and Wine
+        if: failure()
+        run: tail -n 60 build/test.err build/stress.err || true
