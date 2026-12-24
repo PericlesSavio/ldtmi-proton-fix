@@ -1,0 +1,91 @@
+#!/bin/bash
+# Makes "Ladies, Don't Tempt My Immortality" (Steam 4190070) play its videos with Proton.
+# Usage: ldtmi-proton-fix [install|remove|status] [game folder]     (install when nothing is given)
+set -euo pipefail
+
+RELEASE=${LDTMI_RELEASE:-https://github.com/PericlesSavio/ldtmi-proton-fix/releases/latest/download}
+ORIGINAL=da474d0f1008130b6b779765d8372763cca2a5df4b46979ba215052ac1f1f221   # the game's plugin, build 22101988
+PLUGIN=AVProVideoWinRT.dll
+
+# Opened by a double click there is no terminal, so the answer goes to a window.
+say() {
+  echo "$2"
+  [ -t 1 ] || [ -t 2 ] || [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && return
+  if command -v kdialog > /dev/null; then
+    [ "$1" = error ] && kdialog --title "LDTMI Proton Fix" --error "$2" || kdialog --title "LDTMI Proton Fix" --msgbox "$2"
+  elif command -v zenity > /dev/null; then
+    zenity "--$1" --title "LDTMI Proton Fix" --no-markup --text "$2"
+  fi > /dev/null 2>&1 || true
+}
+fail() { say error "$1" >&2; exit 1; }
+
+find_game() {
+  local root lib
+  for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" \
+              "$HOME/snap/steam/common/.local/share/Steam"; do
+    [ -f "$root/steamapps/libraryfolders.vdf" ] || continue
+    while IFS= read -r lib; do
+      if [ -f "$lib/steamapps/appmanifest_4190070.acf" ]; then
+        echo "$lib/steamapps/common/Ladies Dont Tempt My Immortality"
+        return
+      fi
+    done < <(sed -n 's/.*"path"[[:space:]]*"\(.*\)"/\1/p' "$root/steamapps/libraryfolders.vdf")
+  done
+  return 1
+}
+hash() { sha256sum "$1" | cut -d' ' -f1; }
+ours() { grep -aq LDTMI_LOG <(tr -d '\0' < "$1"); }
+
+# Sets NEW to the replacement plugin: beside this script, built here, or downloaded.
+find_plugin() {
+  local here f
+  if [ -n "${BASH_SOURCE[0]:-}" ]; then
+    here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+    for f in "$here/$PLUGIN" "$here/build/$PLUGIN"; do
+      if [ -f "$f" ] && ours "$f"; then NEW=$f; return; fi
+    done
+  fi
+  TMP=$(mktemp -d)
+  trap 'rm -r "$TMP"' EXIT
+  echo "Downloading the plugin..."
+  curl -fsSL --retry 2 -o "$TMP/$PLUGIN" "$RELEASE/$PLUGIN" && curl -fsSL --retry 2 -o "$TMP/SHA256SUMS" "$RELEASE/SHA256SUMS" ||
+    fail "The download failed. Check the internet connection and try again."
+  [ "$(awk -v f="$PLUGIN" '$2 == f { print $1 }' "$TMP/SHA256SUMS")" = "$(hash "$TMP/$PLUGIN")" ] ||
+    fail "The downloaded file is damaged. Nothing was changed; try again."
+  NEW=$TMP/$PLUGIN
+}
+
+main() {
+  local action=${1:-install} game dll
+  case $action in install | remove | status) ;; *) echo "Usage: ldtmi-proton-fix [install|remove|status] [game folder]"; exit 2 ;; esac
+  game=${2:-$(find_game)} || fail "The game was not found. Install it in Steam first, or give its folder after \"$action\"."
+  dll=$game/LDTMI_Data/Plugins/x86_64/$PLUGIN
+  [ -f "$dll" ] || fail "This does not look like the game folder: $game"
+
+  if [ "$action" = status ]; then
+    if ours "$dll"; then echo "Installed: $game"; else echo "Not installed: $game"; fi
+    return
+  fi
+  ! pgrep -f 'LDTMI\.exe' > /dev/null || fail "The game is open. Close it and try again."
+
+  if [ "$action" = remove ]; then
+    ours "$dll" || { say info "The fix is not installed."; return; }
+    [ -f "$dll.orig" ] || fail "The original plugin was not kept. In Steam, use \"Verify integrity of game files\"."
+    mv "$dll.orig" "$dll"
+    say info "Removed. The original plugin is back."
+    return
+  fi
+
+  find_plugin
+  if ! ours "$dll"; then
+    [ "$(hash "$dll")" = "$ORIGINAL" ] ||
+      fail "A game update changed the video plugin, and this version of the fix does not know it. Nothing was changed."
+    cp -p "$dll" "$dll.orig"
+    [ "$(hash "$dll.orig")" = "$ORIGINAL" ] || fail "The original plugin could not be copied. Nothing was changed."
+  fi
+  cp "$NEW" "$dll.new"
+  mv "$dll.new" "$dll"
+  say info "Installed. Now start the game from Steam."
+}
+
+main "$@"

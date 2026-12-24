@@ -1,0 +1,35 @@
+# Each tag v* becomes a release with the plugin, built here from that tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 nasm zip
+
+      - name: Package
+        run: |
+          test "v$(sed -n 's/^VERSION = //p' Makefile)" = "$GITHUB_REF_NAME"
+          make dist
+          # The notes are the section of this version in the changelog.
+          awk -v heading="## ${GITHUB_REF_NAME#v} " \
+            'index($0, heading) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --title "LDTMI Proton Fix $version" --notes-file notes.md \
+            "dist/ldtmi-proton-fix-$version.zip" dist/ldtmi-proton-fix dist/AVProVideoWinRT.dll dist/SHA256SUMS
